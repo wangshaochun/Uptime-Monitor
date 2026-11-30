@@ -242,6 +242,37 @@
                       <input v-model="editing.config.to_email" type="email" placeholder="admin@example.com" class="input-field w-full border border-slate-700 rounded-xl px-4 py-3 text-sm bg-slate-800/80 text-white outline-none placeholder-slate-600 font-mono">
                     </div>
                   </template>
+
+                  <template v-if="editing.type === 'sms'">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-400 mb-2">AccessKey ID <span class="text-red-400">*</span></label>
+                      <input v-model="editing.config.access_key_id" :placeholder="editing.id ? '留空则保留原配置' : '阿里云 AccessKey ID'" class="input-field w-full border border-slate-700 rounded-xl px-4 py-3 text-sm bg-slate-800/80 text-white outline-none placeholder-slate-600 font-mono">
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-400 mb-2">AccessKey Secret <span class="text-red-400">*</span></label>
+                      <input v-model="editing.config.access_key_secret" type="password" :placeholder="editing.id ? '留空则保留原密钥' : '阿里云 AccessKey Secret'" class="input-field w-full border border-slate-700 rounded-xl px-4 py-3 text-sm bg-slate-800/80 text-white outline-none placeholder-slate-600 font-mono">
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-400 mb-2">接收手机号 <span class="text-red-400">*</span></label>
+                      <input v-model="editing.config.phone_numbers" placeholder="13800138000,13900139000" class="input-field w-full border border-slate-700 rounded-xl px-4 py-3 text-sm bg-slate-800/80 text-white outline-none placeholder-slate-600 font-mono">
+                      <p class="text-[11px] text-slate-500 mt-1.5">多个手机号使用英文逗号分隔。</p>
+                    </div>
+                    <div class="grid sm:grid-cols-2 gap-3">
+                      <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-2">短信签名</label>
+                        <input v-model="editing.config.sign_name" placeholder="鲸码科技" class="input-field w-full border border-slate-700 rounded-xl px-4 py-3 text-sm bg-slate-800/80 text-white outline-none placeholder-slate-600 font-mono">
+                      </div>
+                      <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-2">模板 Code</label>
+                        <input v-model="editing.config.template_code" placeholder="SMS_512845252" class="input-field w-full border border-slate-700 rounded-xl px-4 py-3 text-sm bg-slate-800/80 text-white outline-none placeholder-slate-600 font-mono">
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-400 mb-2">模板变量（JSON）</label>
+                      <textarea v-model="editing.config.template_params" rows="4" placeholder='{"name":"${name}","status":"${status}","time":"${time}"}' class="input-field w-full border border-slate-700 rounded-xl px-4 py-3 text-sm bg-slate-800/80 text-white outline-none placeholder-slate-600 font-mono"></textarea>
+                      <p class="text-[11px] text-slate-500 mt-1.5">键名需与短信模板变量一致。值支持 ${name}、${url}、${status}、${detail}、${time} 等占位符。</p>
+                    </div>
+                  </template>
                 </div>
 
                 <div class="px-5 py-4 border-t border-slate-700/70 bg-slate-900/35 flex flex-col sm:flex-row gap-2 sm:justify-end">
@@ -281,10 +312,13 @@ const testingId = ref(null);
 const togglingId = ref(null);
 const deletingId = ref(null);
 
+const SMS_TEMPLATE_PARAM_DEFAULTS = '{"name":"${name}","status":"${status}","time":"${time}"}';
+
 const typeInfo = {
     wecom: { iconClass: 'fab fa-weixin text-green-400 text-lg', label: '企业微信', desc: '适合企业微信群机器人', bg: 'bg-green-900/40' },
     feishu: { iconClass: 'fas fa-paper-plane text-purple-400 text-lg', label: '飞书', desc: '适合飞书群机器人', bg: 'bg-purple-900/40' },
     dingtalk: { iconClass: 'fas fa-comment-dots text-blue-400 text-lg', label: '钉钉', desc: '适合钉钉自定义机器人', bg: 'bg-blue-900/40' },
+    sms: { iconClass: 'fas fa-sms text-amber-400 text-lg', label: '短信', desc: '通过阿里云短信发送告警', badge: '国内', bg: 'bg-amber-900/40' },
     webhook: { iconClass: 'fas fa-link text-orange-400 text-lg', label: 'Webhook', desc: '推送到自定义 HTTP 接口', bg: 'bg-orange-900/40' },
     telegram: { iconClass: 'fab fa-telegram text-sky-400 text-lg', label: 'Telegram', desc: '通过 Bot 推送到聊天', badge: '海外', bg: 'bg-sky-900/40' },
     email: { iconClass: 'fas fa-envelope text-rose-400 text-lg', label: 'Email', desc: '通过 Resend 发送邮件', badge: '海外', bg: 'bg-rose-900/40' },
@@ -317,14 +351,22 @@ const fetchChannels = async () => {
     }
 };
 
+const defaultConfig = (type) => {
+    if (type === 'webhook') return { method: 'POST' };
+    if (type === 'sms') return { sign_name: '鲸码科技', template_code: 'SMS_512845252', template_params: SMS_TEMPLATE_PARAM_DEFAULTS };
+    return {};
+};
+
 const startCreate = (type = 'wecom') => {
-    editing.value = { type, name: '', config: type === 'webhook' ? { method: 'POST' } : {} };
+    editing.value = { type, name: '', config: defaultConfig(type) };
 };
 
 const selectType = (type) => {
     if (!editing.value || editing.value.id) return;
-    editing.value = { type, name: editing.value.name, config: type === 'webhook' ? { method: 'POST' } : {} };
+    editing.value = { type, name: editing.value.name, config: defaultConfig(type) };
 };
+
+const isSecretField = (key) => /(secret|token|password)/i.test(key) || /(^|_)key$/i.test(key);
 
 const saveCh = async () => {
     const ch = editing.value;
@@ -351,11 +393,9 @@ const saveCh = async () => {
 const editCh = (ch) => {
     let parsedConfig = {};
     try { parsedConfig = typeof ch.config === 'string' ? JSON.parse(ch.config) : (ch.config || {}); } catch {}
-    const secretKeys = ['secret', 'token', 'access_token', 'bot_token', 'key', 'api_key'];
     const cleanConfig = {};
     for (const [k, v] of Object.entries(parsedConfig)) {
-        const isSecret = secretKeys.some(s => k.toLowerCase().includes(s));
-        cleanConfig[k] = (isSecret || (typeof v === 'string' && v.includes('****'))) ? '' : v;
+        cleanConfig[k] = (isSecretField(k) || (typeof v === 'string' && v.includes('****'))) ? '' : v;
     }
     editing.value = { id: ch.id, type: ch.type, name: ch.name, config: cleanConfig };
 };

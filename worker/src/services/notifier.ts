@@ -1,5 +1,10 @@
 import { Bindings, Monitor, NotificationChannel, DingTalkResult } from '../types';
 
+const ALIYUN_SMS_ENDPOINT = 'https://dysmsapi.aliyuncs.com/';
+const DEFAULT_SMS_SIGN_NAME = '鲸码科技';
+const DEFAULT_SMS_TEMPLATE_CODE = 'SMS_512845252';
+const DEFAULT_SMS_TEMPLATE_PARAMS = { name: '${name}', status: '${status}', time: '${time}' };
+
 export function buildAlertMessage(monitor: Pick<Monitor, 'name' | 'url'>, type: 'DOWN' | 'UP', detail: string) {
   const isDown = type === 'DOWN';
   const title = isDown ? '🔴 服务故障报警' : '🟢 服务恢复通知';
@@ -86,6 +91,7 @@ export async function sendToChannel(
       case 'telegram': return await sendTelegram(cfg, monitor, type, detail);
       case 'webhook':  return await sendWebhook(cfg, monitor, type, detail);
       case 'email':    return await sendEmail(cfg, monitor, type, detail);
+      case 'sms':      return await sendAliyunSms(cfg, monitor, type, detail);
       default:
         console.warn(`Unknown channel type: ${channel.type}`);
         return false;
@@ -281,5 +287,109 @@ async function sendEmail(cfg: Record<string, string>, monitor: Pick<Monitor, 'na
     body: JSON.stringify({ from: fromAddr, to: to_email.split(',').map(s => s.trim()), subject, html }),
   });
   if (!resp.ok) { console.error('Resend API Error:', await resp.text()); return false; }
+  return true;
+}
+
+// ── 短信（阿里云 Dysmsapi）──────────────────────────────────
+async function sendAliyunSms(cfg: Record<string, string>, monitor: Pick<Monitor, 'name' | 'url'>, type: 'DOWN' | 'UP', detail: string): Promise<boolean> {
+  const accessKeyId = (cfg.access_key_id || '').trim();
+  const accessKeySecret = (cfg.access_key_secret || '').trim();
+  const phoneNumbers = (cfg.phone_numbers || '')
+    .split(/[,，;；\s]+/)
+    .map(s => s.trim())
+    .filter(Boolean)
+    .join(',');
+  if (!accessKeyId || !accessKeySecret || !phoneNumbers) {
+    console.warn('Aliyun SMS config missing.');
+    return false;
+  }
+
+  const signName = (cfg.sign_name || '').trim() || DEFAULT_SMS_SIGN_NAME;
+  const templateCode = (cfg.template_code || '').trim() || DEFAULT_SMS_TEMPLATE_CODE;
+  const isDown = type === 'DOWN';
+  const time = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' });
+  const vars: Record<string, string> = {
+    name: monitor.name,
+    monitor_name: monitor.name,
+    monitorName: monitor.name,
+    url: monitor.url,
+    monitor_url: monitor.url,
+    monitorUrl: monitor.url,
+    status: isDown ? '故障' : '正常',
+    status_text: isDown ? '故障' : '正常',
+    statusText: isDown ? '故障' : '正常',
+    status_en: type,
+    type,
+    event: isDown ? 'monitor.down' : 'monitor.up',
+    detail,
+    message: detail,
+    time,
+    timestamp: time,
+  };
+
+  let templateParams: Record<string, string> = { ...DEFAULT_SMS_TEMPLATE_PARAMS };
+  if (cfg.template_params && cfg.template_params.trim()) {
+    try {
+      const parsed = JSON.parse(cfg.template_params) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Template params must be a JSON object');
+      templateParams = {};
+      for (const [key, value] of Object.entries(parsed)) {
+        templateParams[key] = String(value ?? '');
+      }
+    } catch (e) {
+      console.error('Aliyun SMS template_params is not valid JSON:', e);
+      return false;
+    }
+  }
+  const renderedParams: Record<string, string> = {};
+  for (const [key, value] of Object.entries(templateParams)) {
+    renderedParams[key] = value.replace(/\$\{([a-zA-Z0-9_]+)\}|\{([a-zA-Z0-9_]+)\}/g, (_match, a: string, b: string) => vars[a] ?? vars[b] ?? '');
+  }
+
+  const params: Record<string, string> = {
+    AccessKeyId: accessKeyId,
+    Action: 'SendSms',
+    Format: 'JSON',
+    PhoneNumbers: phoneNumbers,
+    RegionId: 'cn-hangzhou',
+    SignName: signName,
+    SignatureMethod: 'HMAC-SHA1',
+    SignatureNonce: crypto.randomUUID(),
+    SignatureVersion: '1.0',
+    TemplateCode: templateCode,
+    TemplateParam: JSON.stringify(renderedParams),
+    Timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    Version: '2017-05-25',
+  };
+
+  const percentEncode = (value: string) => encodeURIComponent(value)
+    .replace(/[!'()*]/g, char => '%' + char.charCodeAt(0).toString(16).toUpperCase())
+    .replace(/\+/g, '%20')
+    .replace(/%7E/g, '~');
+  const canonicalizedQuery = Object.keys(params)
+    .sort()
+    .map(key => `${percentEncode(key)}=${percentEncode(params[key])}`)
+    .join('&');
+  const stringToSign = `GET&${percentEncode('/')}&${percentEncode(canonicalizedQuery)}`;
+  const enc = new TextEncoder();
+  const hmacKey = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(`${accessKeySecret}&`),
+    { name: 'HMAC', hash: 'SHA-1' },
+    false,
+    ['sign']
+  );
+  const signature = await crypto.subtle.sign('HMAC', hmacKey, enc.encode(stringToSign));
+  const signatureBase64 = btoa(String.fromCharCode(...new Uint8Array(signature)));
+  const requestUrl = `${ALIYUN_SMS_ENDPOINT}?${canonicalizedQuery}&Signature=${percentEncode(signatureBase64)}`;
+
+  const resp = await fetch(requestUrl, { method: 'GET' });
+  const text = await resp.text();
+  let result: { Code?: string; Message?: string; RequestId?: string } = {};
+  try { result = JSON.parse(text) as typeof result; } catch { /* keep raw text in log */ }
+  if (!resp.ok || result.Code !== 'OK') {
+    console.error('Aliyun SMS API Error:', result.Message || text);
+    return false;
+  }
   return true;
 }

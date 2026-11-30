@@ -19,7 +19,7 @@ Uptime Monitor 是一个基于 Cloudflare Workers、Pages 和 D1 的轻量级网
 
 - 多站点 HTTP/HTTPS 监控，支持 GET/POST、自定义 Header、请求 Body 和关键词校验。
 - SSL 证书与域名到期检测，支持独立开关和提前提醒阈值。
-- 支持企业微信、飞书、钉钉、自定义 Webhook、Telegram 和 Email 告警。
+- 支持企业微信、飞书、钉钉、阿里云短信、自定义 Webhook、Telegram 和 Email 告警。
 - 告警模板可配置，恢复通知和异常通知分离。
 - 公开状态页支持标签分组、事件公告、计划维护和自定义 Logo。
 - 管理后台支持批量操作、拖拽排序、配置导入导出和健康检查。
@@ -35,8 +35,8 @@ Uptime Monitor 是一个基于 Cloudflare Workers、Pages 和 D1 的轻量级网
 | 是否需要数据库 | 需要 Cloudflare D1 |
 | 是否支持公开状态页 | 支持 |
 | 是否支持后台管理 | 支持，路径为 `/admin` |
-| 是否支持告警 | 支持企业微信、飞书、钉钉、Webhook、Telegram、Email |
-| 是否适合国内用户 | 前端资源本地打包，通知渠道优先推荐企业微信、飞书、钉钉 |
+| 是否支持告警 | 支持企业微信、飞书、钉钉、阿里云短信、Webhook、Telegram、Email |
+| 是否适合国内用户 | 前端资源本地打包，通知渠道优先推荐企业微信、飞书、钉钉、阿里云短信 |
 | 在线 Demo | [https://uptime.nianshu2022.cn](https://uptime.nianshu2022.cn) |
 
 ## 在线演示
@@ -307,7 +307,7 @@ npm run dev
 - Worker：`Workers & Pages` -> Worker -> `Settings` -> `Domains & Routes`
 - Pages：`Workers & Pages` -> Pages 项目 -> `Custom domains`
 
-项目不依赖需要付费的第三方服务。Telegram、Email、`crt.sh`、`Cert Spotter`、`rdap.org` 等外部服务可能受网络环境影响，国内用户建议优先使用企业微信、飞书、钉钉或自定义 Webhook。
+项目不依赖需要付费的第三方服务（阿里云短信按量计费）。Telegram、Email、`crt.sh`、`Cert Spotter`、`rdap.org` 等外部服务可能受网络环境影响，国内用户建议优先使用企业微信、飞书、钉钉、阿里云短信或自定义 Webhook。
 
 ## 常见问题
 

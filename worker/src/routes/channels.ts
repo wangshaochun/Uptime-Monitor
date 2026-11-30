@@ -4,6 +4,10 @@ import { sendToChannel, sendAlertToAllChannels } from '../services/notifier';
 
 const channels = new Hono<{ Bindings: Bindings }>();
 
+function isSecretField(key: string): boolean {
+  return /(secret|token|password)/i.test(key) || /(^|_)key$/i.test(key);
+}
+
 function maskSecret(val: string): string {
   if (!val || val.length <= 8) return '****';
   return val.slice(0, 4) + '****' + val.slice(-4);
@@ -14,7 +18,7 @@ function maskChannelConfig(channel: NotificationChannel): NotificationChannel {
     const cfg = JSON.parse(channel.config) as Record<string, unknown>;
     const masked: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(cfg)) {
-      if (typeof v === 'string' && ['secret', 'token', 'access_token', 'bot_token', 'key'].some(s => k.toLowerCase().includes(s))) {
+      if (typeof v === 'string' && isSecretField(k)) {
         masked[k] = maskSecret(v);
       } else {
         masked[k] = v;
@@ -37,7 +41,7 @@ channels.post('/', async (c) => {
   try {
     const body = await c.req.json<{ type: string; name: string; config: Record<string, unknown>; enabled?: number }>();
     if (!body.type || !body.name || !body.config) return c.json({ error: 'Missing required fields' }, 400);
-    const validTypes = ['dingtalk', 'wecom', 'feishu', 'telegram', 'webhook', 'email'];
+    const validTypes = ['dingtalk', 'wecom', 'feishu', 'telegram', 'webhook', 'email', 'sms'];
     if (!validTypes.includes(body.type)) return c.json({ error: `Invalid type. Valid: ${validTypes.join(', ')}` }, 400);
     await c.env.DB.prepare('INSERT INTO notification_channels (type, name, enabled, config) VALUES (?, ?, ?, ?)')
       .bind(body.type, body.name, body.enabled ?? 1, JSON.stringify(body.config)).run();

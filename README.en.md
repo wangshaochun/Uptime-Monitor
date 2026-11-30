@@ -19,7 +19,7 @@ It is not meant to replace large observability platforms with distributed probes
 
 - HTTP/HTTPS monitoring for multiple sites, with GET/POST, custom headers, request bodies, and keyword checks.
 - SSL certificate and domain expiration monitoring with independent toggles and alert thresholds.
-- Notifications through WeCom, Feishu, DingTalk, custom Webhook, Telegram, and Email.
+- Notifications through WeCom, Feishu, DingTalk, Aliyun SMS, custom Webhook, Telegram, and Email.
 - Configurable alert templates with separate incident and recovery messages.
 - Public status page with tag grouping, incidents, maintenance windows, and custom logo support.
 - Admin dashboard with bulk actions, drag-and-drop sorting, JSON import/export, and health checks.
@@ -35,8 +35,8 @@ It is not meant to replace large observability platforms with distributed probes
 | Does it need a database | Yes, Cloudflare D1 |
 | Public status page | Yes |
 | Admin dashboard | Yes, available at `/admin` |
-| Notification channels | WeCom, Feishu, DingTalk, Webhook, Telegram, Email |
-| Mainland China friendliness | Frontend assets are bundled locally; WeCom, Feishu, and DingTalk are recommended first |
+| Notification channels | WeCom, Feishu, DingTalk, Aliyun SMS, Webhook, Telegram, Email |
+| Mainland China friendliness | Frontend assets are bundled locally; WeCom, Feishu, DingTalk, and Aliyun SMS are recommended first |
 | Online demo | [https://uptime.nianshu2022.cn](https://uptime.nianshu2022.cn) |
 
 ## Online Demo
@@ -307,7 +307,7 @@ For better stability, bind custom domains:
 - Worker: `Workers & Pages` -> Worker -> `Settings` -> `Domains & Routes`
 - Pages: `Workers & Pages` -> Pages project -> `Custom domains`
 
-The project does not depend on paid third-party services. Telegram, Email, `crt.sh`, and `rdap.org` may be affected by local network conditions. For mainland China users, WeCom, Feishu, DingTalk, or a custom Webhook are recommended first.
+The project does not depend on paid third-party services (Aliyun SMS is billed per message). Telegram, Email, `crt.sh`, and `rdap.org` may be affected by local network conditions. For mainland China users, WeCom, Feishu, DingTalk, Aliyun SMS, or a custom Webhook are recommended first.
 
 ## FAQ
 
